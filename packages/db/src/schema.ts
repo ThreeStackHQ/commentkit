@@ -1,16 +1,19 @@
-import { pgTable, text, timestamp, uuid, boolean, integer } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, uuid, boolean, integer, unique } from 'drizzle-orm/pg-core';
 
+// users — with avatarUrl
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   name: text('name'),
   passwordHash: text('password_hash'),
+  avatarUrl: text('avatar_url'),
   emailVerified: timestamp('email_verified'),
   image: text('image'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// workspaces — with plan/stripe fields
 export const workspaces = pgTable('workspaces', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
@@ -23,29 +26,34 @@ export const workspaces = pgTable('workspaces', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const boards = pgTable('boards', {
+// sites (comment sections per domain)
+export const sites = pgTable('sites', {
   id: uuid('id').primaryKey().defaultRandom(),
   workspaceId: uuid('workspace_id').notNull().references(() => workspaces.id),
   name: text('name').notNull(),
-  slug: text('slug').notNull().unique(),
-  description: text('description'),
-  isPublic: boolean('is_public').notNull().default(true),
-  requireAuth: boolean('require_auth').notNull().default(false),
+  domain: text('domain').notNull(),
+  embedToken: text('embed_token').notNull().unique(),
   allowAnonymous: boolean('allow_anonymous').notNull().default(true),
-  theme: text('theme').notNull().default('light'),
-  accentColor: text('accent_color').notNull().default('#10b981'),
+  requireModeration: boolean('require_moderation').notNull().default(false),
+  notifyEmail: text('notify_email'),
+  accentColor: text('accent_color').notNull().default('#7c3aed'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// comments — full privacy/spam schema
 export const comments = pgTable('comments', {
   id: uuid('id').primaryKey().defaultRandom(),
-  boardId: uuid('board_id').notNull().references(() => boards.id),
+  siteId: uuid('site_id').notNull().references(() => sites.id),
   parentId: uuid('parent_id'),
-  authorId: uuid('author_id').references(() => users.id),
-  authorName: text('author_name'),
-  authorEmail: text('author_email'),
+  authorName: text('author_name').notNull(),
+  authorEmail: text('author_email').notNull(),
   content: text('content').notNull(),
+  pageUrl: text('page_url').notNull(),
+  pageTitle: text('page_title'),
+  ipHash: text('ip_hash').notNull(),
+  spamScore: integer('spam_score').notNull().default(0),
+  spam: boolean('spam').notNull().default(false),
   isApproved: boolean('is_approved').notNull().default(true),
   isDeleted: boolean('is_deleted').notNull().default(false),
   upvotes: integer('upvotes').notNull().default(0),
@@ -53,6 +61,28 @@ export const comments = pgTable('comments', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// comment_votes — unique on (commentId, fingerprint)
+export const commentVotes = pgTable('comment_votes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  commentId: uuid('comment_id').notNull().references(() => comments.id),
+  fingerprint: text('fingerprint').notNull(),
+  value: integer('value').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  uniqueVote: unique().on(t.commentId, t.fingerprint),
+}));
+
+// notifications
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id').notNull().references(() => workspaces.id),
+  commentId: uuid('comment_id').notNull().references(() => comments.id),
+  type: text('type').notNull(), // 'new_comment' | 'reply'
+  isRead: boolean('is_read').notNull().default(false),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// subscriptions
 export const subscriptions = pgTable('subscriptions', {
   id: uuid('id').primaryKey().defaultRandom(),
   workspaceId: uuid('workspace_id').notNull().references(() => workspaces.id),
@@ -65,8 +95,15 @@ export const subscriptions = pgTable('subscriptions', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// Types
 export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
 export type Workspace = typeof workspaces.$inferSelect;
-export type Board = typeof boards.$inferSelect;
+export type NewWorkspace = typeof workspaces.$inferInsert;
+export type Site = typeof sites.$inferSelect;
+export type NewSite = typeof sites.$inferInsert;
 export type Comment = typeof comments.$inferSelect;
+export type NewComment = typeof comments.$inferInsert;
+export type CommentVote = typeof commentVotes.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
