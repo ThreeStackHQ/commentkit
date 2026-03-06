@@ -1,0 +1,12 @@
+{
+  "extends": "@commentkit/config/tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "target": "ES2017",
+    "lib": ["ES2017", "dom"],
+    "moduleResolution": "bundler",
+    "noEmit": false
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

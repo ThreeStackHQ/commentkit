@@ -1,0 +1,16 @@
+{
+  "name": "@commentkit/widget",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/widget.js",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.20.1",
+    "typescript": "^5.3.3",
+    "@commentkit/config": "workspace:*"
+  }
+}
